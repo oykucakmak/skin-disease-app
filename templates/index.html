@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Cilt Hastalığı Teşhis Uygulaması</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            background-image: url("{{ url_for('static', filename='bg-pattern.webp') }}");
+            background-repeat: repeat;
+            background-size: 300px;
+            min-height: 100vh;
+        }
+        .container { max-width: 600px; margin-top: 40px; }
+        .result-card { background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); padding: 32px; }
+        .prob-table td, .prob-table th { text-align: center; }
+        .img-preview { max-width: 100%; border-radius: 12px; margin-bottom: 16px; }
+        .footer { margin-top: 40px; color: #888; text-align: center; }
+        html { scroll-behavior: smooth; }
+        .bilgi-linki { font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<section class="py-5 text-center bg-light border-bottom">
+    <div class="container">
+        <img src="{{ url_for('static', filename='landing_icon.png') }}" alt="Tanıtım İkonu" class="mb-4" style="max-width: 120px;">
+        <h1 class="display-5 fw-bold">Cilt Hastalığı Bilgilendirme Aracı</h1>
+        <a href="#form-alani" class="btn btn-primary mt-4">Tahmin Alanına Git</a>
+        <p class="lead mb-4">
+            Cilt görüntünüzü yükleyin, sistem olası hastalık türlerini tahmin ederek size fikir versin. Bu sistem bilgilendirme amaçlıdır, kesin teşhis için sağlık uzmanına danışılmalıdır.
+        </p>
+    </div>
+</section>
+<div class="container">
+    <h1 class="text-center mb-4">Cilt Hastalığı Teşhis Uygulaması</h1>
+    <div class="result-card">
+        <form id="form-alani" method="post" enctype="multipart/form-data" class="mb-4">
+            <div class="mb-3">
+                <label for="file" class="form-label">Cilt fotoğrafınızı yükleyin:</label>
+                <div class="input-group">
+                    <input type="file" name="file" id="file" class="form-control d-none" accept="image/*" onchange="guncelleDosyaAdi(this)" required>
+                    <label for="file" id="file-name" class="btn btn-outline-secondary w-100">
+                        📁 Cilt görselinizi yüklemek için tıklayınız
+                    </label>
+                </div>
+            </div>
+            <button class="btn btn-primary w-100 mt-3" type="submit">Tahmin Et</button>
+        </form>
+        <div id="loading-spinner" class="text-center my-4" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Yükleniyor...</span>
+            </div>
+            <p class="mt-2">Görsel analiz ediliyor, lütfen bekleyin...</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+
+        {% if filename %}
+        <img src="{{ url_for('uploaded_file', filename=filename) }}" class="img-preview" alt="Yüklenen Görsel">
+        {% endif %}
+
+        {% if prediction %}
+        <h4 class="text-success text-center">Tahmin: <b>{{ prediction }}</b></h4>
+
+        {% if bilgi_aciklama %}
+        <p class="text-muted mt-3" style="font-size: 0.95rem;">
+            🧬 <em>{{ bilgi_aciklama }}</em>
+        </p>
+        {% endif %}
+
+        {% if bilgi_linki %}
+        <div class="alert alert-info mt-3 text-center">
+            📘 Bu hastalık hakkında detaylı bilgi için
+            <a href="{{ bilgi_linki }}" target="_blank" class="bilgi-linki">Tıklayınız!</a>
+        </div>
+        {% endif %}
+
+        <table class="table table-bordered prob-table mt-3">
+            <thead>
+                <tr>
+                    <th>Hastalık</th>
+                    <th>Olasılık</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, prob in results %}
+                <tr>
+                    <td>{{ name }}</td>
+                    <td>{{ prob }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h5 class="text-center mt-4">Olasılık Grafiği</h5>
+        <canvas id="barChart" height="220"></canvas>
+        <script>
+            const labels = {{ results | map(attribute=0) | list | tojson }};
+            const dataValues = {{ results | map(attribute=1) | list | tojson }};
+
+            const ctx = document.getElementById('barChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Olasılık (%)',
+                        data: dataValues.map(p => parseFloat(p.replace('%',''))),
+                        backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        </script>
+        {% endif %}
+
+        <a href="/" class="btn btn-outline-secondary w-100 my-4">🔁 Başa Dön</a>
+    </div>
+    <div class="footer">
+        <small>© 2025 Cilt Hastalığı Teşhis Uygulaması | <a href="https://github.com/" target="_blank">GitHub</a></small>
+    </div>
+</div>
+
+<div class="container my-5">
+    <h2 class="text-center mb-4">Sıkça Sorulan Sorular</h2>
+    <div class="accordion" id="faqAccordion">
+        <div class="accordion-item">
+            <h2 class="accordion-header" id="headingOne">
+                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                    Bu sistem kesin teşhis koyabilir mi?
+                </button>
+            </h2>
+            <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Hayır. Sistem sadece olasılık tahmini yapar. Kesin teşhis için mutlaka bir sağlık profesyoneline başvurulmalıdır.
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item">
+            <h2 class="accordion-header" id="headingTwo">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                    Hangi cilt hastalıklarını tanıyabilir?
+                </button>
+            </h2>
+            <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Şu anda akne, egzama, keratoz, rosacea, milia ve karsinom gibi 6 hastalık türünü tanımaktadır.
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item">
+            <h2 class="accordion-header" id="headingThree">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
+                    Sonuçlar ne kadar güvenilir?
+                </button>
+            </h2>
+            <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Sonuçların doğruluğu, yüklediğiniz fotoğrafın kalitesine ve modelin eğitim verisine bağlıdır. %90+ doğrulukla çalışan bir model kullanılmaktadır.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function guncelleDosyaAdi(input) {
+        const label = document.getElementById("file-name");
+        if (input.files && input.files.length > 0) {
+            label.textContent = "Seçilen dosya: " + input.files[0].name;
+        } else {
+            label.textContent = "";
+        }
+    }
+</script>
+<script>
+    const form = document.querySelector("form");
+    const spinner = document.getElementById("loading-spinner");
+    if (form) {
+        form.addEventListener("submit", () => {
+            spinner.style.display = "block";
+        });
+    }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+

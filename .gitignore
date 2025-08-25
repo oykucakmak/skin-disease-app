@@ -1,0 +1,21 @@
+# Python / venv
+venv/
+__pycache__/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# Uploads / temp
+uploads/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model dosyası (büyükse push etme)
+skin_model.h5
+
+*.h5
+*.keras
